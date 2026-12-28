@@ -90,6 +90,13 @@ const $=i=>document.getElementById(i),cv=$('c');let g=cv.getContext('2d');const 
 const R=Math.random,rnd=(a,b)=>a+R()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),TAU=Math.PI*2;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+/* ---------- Contador de visitas (GoatCounter, sem cookies) ----------
+   Só funciona no site publicado no GitHub Pages. Troque o código aqui se o da conta for outro. */
+const COUNTER='laurorocha',counting=location.hostname.endsWith('.github.io'),waiting=[];
+if(counting){const t=document.createElement('script');t.async=true;t.src='https://gc.zgo.at/count.js';t.dataset.goatcounter='https://'+COUNTER+'.goatcounter.com/count';
+  t.onload=()=>{for(const e of waiting.splice(0))track(...e)};document.head.append(t)}
+function track(path,title){if(!counting)return;try{if(window.goatcounter?.count)window.goatcounter.count({path,title,event:true});else if(waiting.length<50)waiting.push([path,title])}catch(e){}}
+
 /* ---------- Regras do jogo: mexa aqui para mudar o equilíbrio ---------- */
 const WEAPONS={
   espada:{n:'Espada',dmg:27,cd:.42,range:72,arc:1.25},
@@ -608,6 +615,7 @@ const starsText=n=>`Você tem ${n} de 12 estrelas.`;
 function phaseEnd(){
   const before=stars(),goal=goalOf(ph),b=1|(score>=goal?2:0)|(P.lost<=HURT?4:0),rec=score>prog.best[ph];
   prog.stars[ph]|=b;if(rec)prog.best[ph]=score;const opened=prog.open<=ph;prog.open=Math.max(prog.open,ph+1);run=null;save();
+  track('vitoria-fase-'+(ph+1),'Venceu: '+PHASES[ph].n);
   const news=CLASSES.filter(c=>c.need>before&&c.need<=stars());
   const goalRow=(on,t,d)=>`<div class="goal">${star(on)}<div><b>${t}</b><small>${d}</small></div></div>`;
   story(()=>{
@@ -641,7 +649,7 @@ function classScreen(){
       if(i++<18){$('reel').textContent=can[i%can.length].n;beep(300+i*20,.04,'square',.03);setTimeout(spin,45+i*i*.7)}
       else{$('reel').textContent=c.n+'!';$('ct').textContent=c.t;P=recruit(c);beep(520,.5,'triangle',.08,1300);$('ok').hidden=false;if(tries>0){$('roll').hidden=false;$('roll').textContent='Tentar de novo (última chance)'}}
     })()};
-  $('ok').onclick=nextWave;
+  $('ok').onclick=()=>{const f=endless?'sem-fim':'fase-'+(ph+1);track('inicio-'+f,'Começou: '+(endless?'Arena sem fim':PHASES[ph].n));track('dificuldade-'+['facil','normal','dificil'][diff],'Dificuldade: '+DIFFS[diff].n);nextWave()};
 }
 const chestSvg=`<svg viewBox="0 0 80 62" aria-hidden="true"><path d="M8 28Q8 6 40 6T72 28Z" fill="#a85a26"/><path d="M8 28h64v28H8z" fill="#8a4318"/><path d="M16 11h8v45h-8zM56 11h8v45h-8z" fill="#ffd23f"/><path d="M8 26h64v5H8z" fill="#3a1a12"/><rect x="33" y="22" width="14" height="17" rx="4" fill="#ffd23f"/><circle cx="40" cy="29" r="3" fill="#3a1a12"/></svg>`;
 function chests(){
@@ -657,6 +665,7 @@ function chests(){
 }
 const record=()=>{const n=score>bestPts;if(n)bestPts=score;if(wave>best)best=wave;save();return n?'Novo recorde!':'Recorde: '+bestPts+' pontos.'};
 function over(){
+  track(endless?'derrota-sem-fim':'derrota-fase-'+(ph+1)+'-onda-'+((wave-1)%3+1),'Perdeu: '+(endless?'Arena sem fim':PHASES[ph].n+', onda '+((wave-1)%3+1)));
   mode='over';joy=null;run=null;const t=endless?record():(save(),'');beep(300,.9,'sawtooth',.07,40);
   show(`<div class="card"><h2>Os zumbis venceram</h2><p>${score} pontos como ${P.cls.n}, dificuldade ${DIFFS[diff].n.toLowerCase()}. ${endless?`Você chegou à onda ${wave}. ${t}`:`Você caiu na onda ${(wave-1)%3+1} de 3 da fase ${PHASES[phase].n}.`}</p><button id="again">Tentar de novo</button><button id="home" class="alt">Mapa de fases</button></div>`);
   $('again').onclick=classScreen;$('home').onclick=map;
