@@ -81,6 +81,14 @@ button.alt{background:#fff;color:var(--ink);box-shadow:0 5px 0 #c99a5b}
 .chests button{background:var(--sand);box-shadow:0 5px 0 #b87f39;padding:8px;color:var(--ink);font-size:16px;line-height:1.1;min-height:104px}
 .chests svg{width:100%;max-height:78px;display:block}
 .chests button.no{opacity:.55}
+.two button{font-size:15px;padding:8px 6px;line-height:1.15}
+.nick{display:grid;grid-template-columns:1.25fr 1.35fr .8fr;gap:6px}
+.nick select{font:600 16px/1.2 Nunito,sans-serif;min-height:48px;width:100%;border:3px solid #c99a5b;border-radius:12px;background:#fff;color:var(--ink);padding:0 4px}
+.pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.pad button{padding:3px;min-height:44px;box-shadow:0 3px 0 #c99a5b}.pad canvas{width:100%;display:block}
+.seq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.seq>*{width:100%;aspect-ratio:1;border-radius:12px;background:var(--sand);display:block}.seq i{background:none;border:3px dashed #c99a5b}
+#er:empty,#ss:empty{display:none}#er{color:var(--red);font-weight:800}
+button:disabled{opacity:.55;cursor:default}.map button:disabled{opacity:1}
+.rank{gap:5px;text-align:left}.rank div{display:grid;grid-template-columns:2.9em 1fr auto;gap:8px;align-items:center;background:#fff;border-radius:10px;padding:8px 10px}.rank div.me{background:var(--ink);color:#ffd23f}.rank span:first-child,.rank span:last-child{font-family:"Lilita One",sans-serif;font-weight:400}
 </style>
 <div id="ov"></div>
 
@@ -169,15 +177,16 @@ function pick(list,weight){let t=0;for(const x of list)t+=weight(x);let k=R()*t;
 /* ---------- Estado ---------- */
 let P,foes=[],shots=[],crates=[],parts=[],texts=[],stains=[];
 let mode='menu',wave=0,kills=0,score=0,flasks=[],diff=1,phase=2,orbs=[],ally=null,wound=null,known=[],bestPts=0,told=0,clean=true,bonus=0,queue=[],spawnT=0,crateT=9,time=0,shake=0,banner=null;
-let look=0,best=0,sound=true,vib=true,run=null,ph=0,endless=false,held=false,combo=0,comboT=0;
+let look=0,best=0,sound=true,vib=true,run=null,ph=0,endless=false,held=false,combo=0,comboT=0,me=null;
 /* progresso: fases abertas, estrelas (1 vencer, 2 pontos, 4 pouco dano) e recordes */
 let prog={open:0,stars:[0,0,0,0],best:[0,0,0,0],ally:0,race:{b:0,best:0,free:0}};
 const bits=b=>(b&1)+(b>>1&1)+(b>>2&1),stars=()=>prog.stars.reduce((a,b)=>a+bits(b),bits(prog.race.b));
 /* o Coliseu abre depois da corrida; quem já tinha chegado lá antes dela existir não perde o acesso */
 const openAt=i=>i<=prog.open&&(i<2||prog.open>2||prog.race.b||prog.race.free),num=p=>p<2?p+1:p+2;
 const buzz=n=>{if(vib)try{navigator.vibrate?.(n)}catch(e){}};
-try{const s=JSON.parse(localStorage.getItem('arena-zumbis')||'{}');look=(s.look|0)%LOOKS.length;best=s.best|0;bestPts=s.pts|0;told=s.told|0;vib=s.vib!==false;run=s.run||null;if(s.prog){prog={...prog,...s.prog};if(!s.prog.race)prog.race={b:0,best:0,free:prog.open>1?1:0}}known=(s.known||[]).filter(k=>FOES[k]);sound=s.sound!==false}catch(e){}
-const save=()=>{try{localStorage.setItem('arena-zumbis',JSON.stringify({look,best,sound,pts:bestPts,told,known,vib,prog,run}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('arena-zumbis')||'{}');look=(s.look|0)%LOOKS.length;best=s.best|0;bestPts=s.pts|0;told=s.told|0;vib=s.vib!==false;if(s.me&&/^[0-9a-f]{32}$/.test(s.me.id))me=s.me;run=s.run||null;if(s.prog){prog={...prog,...s.prog};if(!s.prog.race)prog.race={b:0,best:0,free:prog.open>1?1:0}}known=(s.known||[]).filter(k=>FOES[k]);sound=s.sound!==false}catch(e){}
+const store=()=>{try{localStorage.setItem('arena-zumbis',JSON.stringify({look,best,sound,pts:bestPts,told,known,vib,prog,run,me}))}catch(e){}};
+const save=()=>{store();later()};
 
 function hero(c){return{x:0,y:20,r:14,cls:c,max:100+(c.hp||0),hp:100+(c.hp||0),spd:128+(c.spd||0),pow:1,luck:.08+(c.luck||0),weapon:c.fav||'pistola',ally:prog.ally,met:[],lost:0,rar:0,cd:0,inv:0,dir:1,aim:0,walk:0,swing:0,gas:.5}}
 const crit=()=>Math.min(.9,P.luck+(P.weapon===P.cls.fav?.2:0));
@@ -638,7 +647,8 @@ function menu(){
   mode='menu';race=null;setPhase(2);ally=wound=null;orbs=[];P=hero(CLASSES[0]);P.s=1.9;P.y=-10;foes=[];crates=[];shots=[];stains=[];
   const f=(k,x,y,d,s)=>foes.push({k,x,y,r:15,s,hp:1,max:1,dir:d,walk:R()*6,hit:0,st:0});
   f('z',-RX*.62,-55,1,1.35);f('leao',RX*.58,-40,-1,1.35);f('corre',-RX*.5,75,1,1.3);f('forte',RX*.6,95,-1,1.6);
-  show(`<header><h1>Arena de Zumbis</h1><p class="credit">História baseada em uma ideia de Kaleb Rocha</p></header><div class="card">${run?'<button id="ct">Continuar partida</button>':''}${run?'':'<p>Quem você derrota volta como zumbi. Sobreviva e derrote Júlio César!</p>'}<button id="go"${run?' class="alt"':''}>${run?'Mapa de fases':'Entrar na arena'}</button><div class="three"><button id="lk" class="alt">Trocar visual</button><button id="be" class="alt">Bestiário</button><button id="hi" class="alt">História</button></div></div>`,false);
+  show(`<header><h1>Arena de Zumbis</h1><p class="credit">História baseada em uma ideia de Kaleb Rocha</p></header><div class="card">${run?'<button id="ct">Continuar partida</button>':''}${run?'':'<p>Quem você derrota volta como zumbi. Sobreviva e derrote Júlio César!</p>'}<button id="go"${run?' class="alt"':''}>${run?'Mapa de fases':'Entrar na arena'}</button><div class="three"><button id="lk" class="alt">Trocar visual</button><button id="be" class="alt">Bestiário</button><button id="hi" class="alt">História</button></div>${cloudOn?`<div class="row two"><button id="bd" class="alt">Placar geral</button><button id="pr" class="alt">${me?nick(me.k):'Criar perfil'}</button></div>`:''}</div>`,false);
+  if(cloudOn){$('bd').onclick=board;$('pr').onclick=()=>profile()}
   $('go').onclick=()=>{beep(300,.15,'triangle',.06,600);told?map():story(map)};
   if(run)$('ct').onclick=()=>{if(!resume(run)){run=null;save();menu()}};
   $('be').onclick=bestiary;$('hi').onclick=()=>story(menu);
@@ -913,6 +923,105 @@ function raceOver(){
   $('again').onclick=startRace;$('home').onclick=map;
 }
 
+/* ---------- Perfil e placar geral (Firebase Realtime Database) ----------
+   Cole em CLOUD o endereço do banco. Vazio = perfil e placar ficam escondidos e o jogo salva só no aparelho.
+   Nada pessoal: o apelido sai destas listas e a senha são 5 desenhos. Não mude a ordem das listas, porque o banco guarda só as posições. */
+const CLOUD='https://arenazumbi-d86b9-default-rtdb.firebaseio.com';
+const NICK1=['Leão','Lobo','Javali','Urso','Leopardo','Elefante','Frango','Hiena','Águia','Tigre','Falcão','Touro','Cavalo','Pantera','Raposa','Dragão','Fênix','Centauro','Minotauro','Coruja','Golfinho','Tubarão','Serpente','Gladiador'];
+const NICK2=['Veloz','Valente','Feroz','Gigante','Imbatível','Invencível','Incrível','Elegante','Brilhante','Radical','Audaz','Genial','Voraz','Reluzente','Triunfante','Inteligente','Vigilante','Errante','Rebelde','Implacável','Ágil','Forte','Cintilante','Sorridente'];
+const PICS=['Espada','Lança','Arco','Poção','Leão','Frango','Lobo','Elefante','Urso','Moeda','Maçã','Barril'];
+/* só no site publicado: a cópia de teste no Claude não alcança o banco */
+const cloudOn=!!CLOUD&&(counting||location.hostname==='127.0.0.1')&&!!window.crypto?.subtle;
+const nick=k=>{const m=/^(\d{1,2})-(\d{1,2})-([1-9]\d?)$/.exec(k||'');return m&&NICK1[m[1]]&&NICK2[m[2]]?NICK1[m[1]]+' '+NICK2[m[2]]+' '+m[3]:''};
+const total=()=>prog.best.reduce((a,b)=>a+b,0)+prog.race.best+bestPts;
+const dbUrl=(p,q='')=>CLOUD.replace(/\/+$/,'')+'/'+p+'.json'+(q?'?'+q:'');
+async function db(p,q,o={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(dbUrl(p,q),{...o,signal:c.signal});if(!r.ok){const e=new Error('banco');e.denied=r.status===401||r.status===403;throw e}return r.status===204?null:await r.json()}finally{clearTimeout(t)}}
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function secret(k,pics){const e=new TextEncoder(),key=await crypto.subtle.importKey('raw',e.encode(pics.join('-')),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode('arena-de-zumbis:'+k),iterations:100000},key,128))}
+const pack=()=>JSON.stringify({open:prog.open,stars:prog.stars,best:prog.best,ally:prog.ally,race:prog.race,pts:bestPts,wave:best,known});
+/* o que vem de fora é sempre conferido antes de usar */
+function unpack(d){
+  let s={};try{s=JSON.parse(d)||{}}catch(e){}const n=(v,m)=>clamp(Math.floor(+v)||0,0,m),four=(a,m)=>[0,1,2,3].map(i=>n(a?.[i],m));
+  return{prog:{open:n(s.open,4),stars:four(s.stars,7),best:four(s.best,1e6),ally:n(s.ally,1),race:{b:n(s.race?.b,7),best:n(s.race?.best,1e6),free:n(s.race?.free,1)}},pts:n(s.pts,1e6),wave:n(s.wave,9999),known:Object.keys(FOES).filter(k=>Array.isArray(s.known)&&s.known.includes(k))};
+}
+/* junta sem nunca perder: vale sempre o melhor resultado de cada fase */
+function blend(c){
+  const M=Math.max,p=prog,q=c.prog;prog={open:M(p.open,q.open),stars:p.stars.map((v,i)=>v|q.stars[i]),best:p.best.map((v,i)=>M(v,q.best[i])),ally:M(p.ally,q.ally),race:{b:p.race.b|q.race.b,best:M(p.race.best,q.race.best),free:M(p.race.free,q.race.free)}};
+  bestPts=M(bestPts,c.pts);best=M(best,c.wave);known=Object.keys(FOES).filter(k=>known.includes(k)||c.known.includes(k));
+}
+function wipe(){prog={open:0,stars:[0,0,0,0],best:[0,0,0,0],ally:0,race:{b:0,best:0,free:0}};best=0;bestPts=0;known=[];run=null}
+let syncT=0,busy=null,again=false,syncOk=true;
+const send=(k,id,more={})=>{const n=hex(crypto.getRandomValues(new Uint8Array(8)));return db('','print=silent',{method:'PATCH',body:JSON.stringify({['saves/'+id]:{k,d:pack(),n,t:{'.sv':'timestamp'}},['scores/'+k]:{p:Math.min(5e6,total()),n},...more})})};
+function later(){if(!cloudOn||!me||pack()===me.sent)return;clearTimeout(syncT);syncT=setTimeout(sync,1200)}
+/* lê, junta e grava; devolve true se ficou tudo salvo na internet */
+function sync(){
+  if(!cloudOn||!me)return Promise.resolve(false);if(busy){again=true;return busy}clearTimeout(syncT);const who=me;
+  return busy=(async()=>{try{
+    const s=await db('saves/'+who.id);if(me!==who)return false;
+    if(!s||s.k!==who.k){me=null;store();return false}
+    blend(unpack(s.d));const now=pack();if(now!==s.d)await send(who.k,who.id);if(me===who)me.sent=now;store();return syncOk=true;
+  }catch(e){return syncOk=false}finally{busy=null;if(again){again=false;later()}}})();
+}
+addEventListener('online',()=>{if(me)sync()});
+
+/* desenhos da senha */
+function picto(i){
+  g.save();g.translate(30,30);
+  if(i<3){g.rotate(-.6);g.translate(i===1?-12:-10,0);g.scale(1.2,1.2);weapon(['espada','lanca','arco'][i],0)}
+  else if(i===3)flask(0,6,1.7);
+  else if(i<9){const k=['leao','frango','lobo','elefante','urso'][i-4];sprite({k,live:1,x:[-1,0,-4,-7,-4][i-4],y:[9,4,7,11,8][i-4],s:[.95,1.15,.95,.66,.8][i-4],dir:1,walk:.5,st:0,hit:0})}
+  else thing({k:['moeda','maca','barril'][i-9],z:0},0,[24,24,25][i-9],[2,1.45,1.45][i-9]);
+  g.restore();
+}
+const paintPics=()=>ov.querySelectorAll('canvas[data-i]').forEach(c=>pic(c,60,60,()=>picto(+c.dataset.i)));
+const seq=a=>`<div class="seq">${[0,1,2,3,4].map(i=>a[i]===undefined?'<i></i>':`<canvas data-i="${a[i]}" role="img" aria-label="${PICS[a[i]]}"></canvas>`).join('')}</div>`;
+function profile(note=''){
+  if(!me){
+    show(`<div class="card"><h2>Seu perfil</h2>${note?`<p><b>${note}</b></p>`:''}<p>Com um perfil, você continua o jogo em qualquer aparelho e aparece no placar. Não pedimos nome, e-mail nem telefone.</p><button id="nw">Criar perfil</button><button id="en" class="alt">Já tenho perfil</button><button id="bk" class="alt">Voltar</button></div>`);
+    $('nw').onclick=()=>access(true);$('en').onclick=()=>access(false);$('bk').onclick=menu;return}
+  show(`<div class="card"><h2>${nick(me.k)}</h2><p id="ss" role="status">${note||'Conferindo...'}</p><p><b>${total()} pontos</b> · ${stars()} de 15 estrelas</p><p>Para entrar em outro aparelho, use este apelido e os seus 5 desenhos.</p><button id="pl">Ver placar</button><button id="ex" class="alt">Sair deste aparelho</button><button id="de" class="alt">Apagar perfil</button><button id="bk" class="alt">Voltar</button></div>`);
+  $('pl').onclick=board;$('bk').onclick=menu;$('ex').onclick=leave;$('de').onclick=erase;
+  if(!note)sync().then(ok=>{if($('ss')){if(!me)return profile('Este perfil não existe mais. Seu progresso continua neste aparelho.');$('ss').textContent=ok?'Progresso salvo na internet.':'Sem conexão agora. Seu progresso está neste aparelho e será enviado depois.'}});
+}
+async function leave(){
+  $('ex').disabled=true;$('ss').textContent='Salvando antes de sair...';
+  if(!await sync()){if($('ss')){$('ss').textContent='Não consegui salvar na internet, por isso você não saiu. Tente de novo com conexão.';$('ex').disabled=false}return}
+  me=null;wipe();store();menu();
+}
+function erase(){
+  show(`<div class="card"><h2>Apagar o perfil?</h2><p>${nick(me.k)} sai do placar e não poderá mais ser usado em outros aparelhos. O progresso continua só neste aparelho.</p><p id="ss" role="status"></p><button id="no" class="alt">Não apagar</button><button id="ys">Apagar para sempre</button></div>`);
+  $('no').onclick=()=>profile();
+  $('ys').onclick=async()=>{$('ys').disabled=true;try{if(busy)await busy;clearTimeout(syncT);await db('','print=silent',{method:'PATCH',body:JSON.stringify({['saves/'+me.id]:null,['scores/'+me.k]:null,['owner/'+me.k]:null})});me=null;store();profile('Perfil apagado.')}catch(e){if($('ss')){$('ss').textContent='Não consegui apagar agora. Confira a conexão e tente de novo.';$('ys').disabled=false}}};
+}
+function access(isNew){
+  let a=R()*NICK1.length|0,b=R()*NICK2.length|0,n=1+(R()*99|0),p=[];const op=(L,v)=>L.map((t,i)=>`<option value="${i}"${i===v?' selected':''}>${t}</option>`).join('');
+  show(`<div class="card"><h2>${isNew?'Criar perfil':'Entrar'}</h2><h3>${isNew?'Escolha seu apelido':'Qual é o seu apelido?'}</h3><div class="nick"><select id="na" aria-label="Personagem">${op(NICK1,a)}</select><select id="nb" aria-label="Qualidade">${op(NICK2,b)}</select><select id="nc" aria-label="Número">${Array.from({length:99},(_,i)=>`<option${i+1===n?' selected':''}>${i+1}</option>`).join('')}</select></div>${isNew?'<button id="rd" class="alt">Sortear apelido</button>':''}<h3>${isNew?'Crie sua senha: 5 desenhos, em ordem':'Seus 5 desenhos, em ordem'}</h3><div id="sq" aria-live="polite"></div><div class="pad">${PICS.map((t,i)=>`<button class="alt" data-n="${i}" aria-label="${t}"><canvas data-i="${i}"></canvas></button>`).join('')}</div><button id="un" class="alt">Apagar último desenho</button>${!isNew&&total()+stars()>0&&!me?'<p>Ao entrar, o progresso deste aparelho será trocado pelo do perfil.</p>':''}<p id="er" role="alert"></p><button id="ok" disabled>${isNew?'Criar perfil':'Entrar'}</button><button id="bk" class="alt">Voltar</button></div>`);
+  const upd=()=>{$('sq').innerHTML=seq(p);$('ok').disabled=p.length<5;$('sq').querySelectorAll('canvas').forEach(c=>pic(c,60,60,()=>picto(+c.dataset.i)))};paintPics();upd();
+  ov.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{if(p.length<5){p.push(+x.dataset.n);upd();beep(400+x.dataset.n*50,.08,'triangle',.05)}});
+  $('un').onclick=()=>{p.pop();upd()};$('bk').onclick=()=>profile();
+  if(isNew)$('rd').onclick=()=>{$('na').value=R()*NICK1.length|0;$('nb').value=R()*NICK2.length|0;$('nc').value=1+(R()*99|0)};
+  $('ok').onclick=async()=>{
+    const k=$('na').value+'-'+$('nb').value+'-'+$('nc').value,bt=$('ok'),er=t=>{if($('er')&&bt.isConnected){$('er').textContent=t;bt.disabled=false}};bt.disabled=true;$('er').textContent='Um instante...';
+    try{const id=await secret(k,p);
+      if(isNew){try{await send(k,id,{['owner/'+k]:id})}catch(e){if(e.denied)return er('Esse apelido já tem dono. Escolha outro.');throw e}
+        me={k,id,sent:pack()};store();if(!bt.isConnected)return;
+        show(`<div class="card"><h2>Perfil criado!</h2><h3>${nick(k)}</h3>${seq(p)}<p><b>Tire um print desta tela ou anote.</b> Sem e-mail, não dá para recuperar a senha se você esquecer.</p><button id="go">Pronto, guardei</button></div>`);paintPics();$('go').onclick=()=>profile();
+      }else{const s=await db('saves/'+id);if(!s||s.k!==k)return er('O apelido ou os desenhos não conferem.');if(!bt.isConnected)return;
+        wipe();blend(unpack(s.d));me={k,id,sent:s.d};told=1;store();profile('Bem-vindo de volta! Progresso carregado.');}
+    }catch(e){er('Não consegui conectar. Confira a internet e tente de novo.')}};
+}
+async function board(){
+  show(`<div class="card"><h2>Placar geral</h2><p>Soma dos recordes de todas as fases e da Arena sem fim.</p><div class="list rank" id="rk"><p role="status">Carregando...</p></div>${me?'':'<button id="pf">Criar perfil para aparecer aqui</button>'}<button id="bk" class="alt">Voltar</button></div>`);
+  if($('pf'))$('pf').onclick=()=>profile();$('bk').onclick=menu;const el=$('rk');
+  try{if(me)await sync();const o=await db('scores','orderBy=%22p%22&limitToLast=20')||{};if(!el.isConnected)return;
+    const L=Object.entries(o).map(([k,v])=>({k,t:nick(k),p:Math.floor(+v?.p)||0})).filter(x=>x.t&&x.p>0).sort((a,b)=>b.p-a.p);
+    el.replaceChildren(...(L.length?L:[]).map((x,i)=>line(L.findIndex(y=>y.p===x.p)+1+'º',x)));
+    if(!L.length)el.innerHTML='<p>Ninguém pontuou ainda. Seja o primeiro!</p>';
+    if(me&&!L.some(x=>x.k===me.k))el.append(line('Você',{k:me.k,t:nick(me.k),p:total()}));
+  }catch(e){if(el.isConnected)el.innerHTML='<p>Não consegui carregar o placar. Confira a internet e tente de novo.</p>'}
+}
+function line(pos,x){const d=document.createElement('div');d.className=me&&x.k===me.k?'me':'';for(const t of[pos,x.t,x.p.toLocaleString('pt-BR')]){const s=document.createElement('span');s.textContent=t;d.append(s)}return d}
+
 let last=0;
 function frame(t){
   const dt=Math.min(.04,(t-last)/1000||0);last=t;
@@ -926,7 +1035,7 @@ const hot=window.claude?.hot;
 hot?.snapshot?.(()=>['play','pause','chest','won','intro'].includes(mode)&&run?{run}:{});
 function boot(d){
   resize();if(!(d&&d.run&&resume(d.run)))menu();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);if(me)sync();
 }
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 }
